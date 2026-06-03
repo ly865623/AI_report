@@ -7,6 +7,7 @@
 - **SGLang PR #26623（已关闭）**：修复 hybrid linear attention 将普通 RadixAttention linear 层错误路由的 bug，直接影响混合注意力模型的正确性。([链接](https://github.com/sgl-project/sglang/pull/26623))
 - **TensorRT-LLM PR #14200**：为 Eagle3 speculative decode 启用 sliding window attention，推进长上下文场景下投机解码的可用性。([链接](https://github.com/NVIDIA/TensorRT-LLM/pull/14200))
 - **TensorRT-LLM Issue #14575**：详细记录 GB10/sm_121a 上 MTP 路径的三重故障链：CUTLASS sm_120 grouped-GEMM 初始化失败 → SMEM 超限 → Triton fallback 生成 `.rs` PTX 被 PTXAS 拒绝，目前 sm_121a 上 MTP 不可用。([链接](https://github.com/NVIDIA/TensorRT-LLM/issues/14575))
+- **NVIDIA Blackwell Ultra MLPerf**（博客，2026-06 初）：Blackwell Ultra 在 DeepSeek-R1 上以 NVFP4+FP8 KV cache 实现最高 1.4× 单卡吞吐，attention block 因 SFU 升级获约 1.3× 加速。([链接](https://developer.nvidia.com/blog/nvidia-blackwell-ultra-sets-new-inference-records-in-mlperf-debut/))
 
 ---
 
@@ -82,7 +83,11 @@
 
 ## Blogs & 长文
 
-（今日未发现三框架官方博客或 maintainer 长文中涉及 attention 相关的新内容，暂无收录。）
+- **vLLM on the DGX Spark**（2026-06-01）— 介绍 vLLM 的 PagedAttention KV cache 管理在 GB10 Grace Blackwell SoC（CPU+GPU 统一内存）上的运行方式，包含 `--gpu-memory-utilization` 等配置调优，验证 NVFP4 200B 模型本地部署可行性。[链接](https://vllm.ai/blog/2026-06-01-vllm-dgx-spark)
+
+- **NVIDIA Blackwell Ultra Sets New Inference Records in MLPerf**（2026-06 初）— Blackwell Ultra 在 MLPerf Inference v5.1 中以 DeepSeek-R1（671B MoE）为目标，利用 NVFP4 加速、FP8 KV cache 及 disaggregated prefill/decode，对比 GB200 NVL72 实现单卡最高 1.4× 吞吐提升，attention block 本身因 SFU 升级获得约 1.3× 加速。[链接](https://developer.nvidia.com/blog/nvidia-blackwell-ultra-sets-new-inference-records-in-mlperf-debut/)
+
+- **Making Softmax More Efficient with NVIDIA Blackwell Ultra**（2026-06 初）— Blackwell Ultra 倍增 SFU 指数运算吞吐，直接加速 attention kernel 内的 softmax 步骤，并引入 LDTM.STAT 硬件卸载、cuDNN softmax 融合及 NVFP4 KVCache 协同设计，防止 attention block 成为新瓶颈。[链接](https://developer.nvidia.com/blog/making-softmax-more-efficient-with-nvidia-blackwell-ultra/)
 
 ---
 
@@ -90,4 +95,4 @@
 
 三个框架今日均有围绕 **DeepSeek V4 + sliding-window KV cache** 的动态：vLLM 正在为其设计选择性 prefix 保留策略（#43447），SGLang 在统一 SWA 索引转换路径（#27091），TensorRT-LLM 在 Eagle3 投机解码中引入 SWA 支持（#14200）。这反映出滑窗注意力与 prefix caching 的兼容性问题正成为三家共同面对的工程挑战——DeepSeekV4 系列的普及直接推动了这一方向的集中投入。
 
-此外，**MLA（Multi-head Latent Attention）的 KV cache 运行时正确性** 今日在两个框架出现问题：vLLM 存在 chunked prefill 下 MLA `kv_b_proj` 的 dtype bug（#43888），TensorRT-LLM 存在 MLA fallback 状态不同步 bug（#13939，今日修复）。说明 MLA 在工程实现上的边界条件仍在被持续排查。
+此外，**MLA 的 KV cache 运行时正确性** 今日在两个框架出现问题：vLLM 存在 chunked prefill 下 MLA `kv_b_proj` 的 dtype bug（#43888），TensorRT-LLM 存在 MLA fallback 状态不同步 bug（#13939，今日修复）。结合 NVIDIA 博客展示的 Blackwell Ultra 对 FP8 KV cache 和 attention softmax 的持续硬件级加速，三家正处于"硬件能力快速跃升、软件实现边界条件密集暴露"的交汇期。
